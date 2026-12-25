@@ -5,6 +5,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from PIL import Image, UnidentifiedImageError
 from ultralytics import YOLO
 
+from collections import Counter
+
 app = FastAPI(title="AutoVision AI")
 
 app.add_middleware(
@@ -20,6 +22,28 @@ model = YOLO("yolo11n.pt")
 def home():
     return {"message": "AutoVision AI backend is running"}
 
+def estimate_colour(image, box):
+    crop = image.crop(tuple(int(v) for v in box))
+    crop.thumbnail((80, 80))
+    pixels = crop.quantize(colors=8).convert("RGB")
+    counts = Counter(pixels.getdata())
+
+    if not counts:
+        return "Unknown"
+
+    r, g, b = counts.most_common(1)[0][0]
+    if max(r, g, b) < 55:
+        return "Black"
+    if max(r, g, b) - min(r, g, b) < 30:
+        return "White" if min(r, g, b) > 205 else "Grey"
+    if r > g * 1.3 and r > b * 1.3:
+        return "Orange" if g > r * 0.45 else "Red"
+    if b > r and b > g:
+        return "Blue"
+    if g > r and g > b:
+        return "Green"
+    return "Other"
+
 @app.post("/analyze")
 async def analyze(file: UploadFile = File(...)):
     data = await file.read(10 * 1024 * 1024 + 1)
@@ -34,12 +58,15 @@ async def analyze(file: UploadFile = File(...)):
     result = model.predict(image, classes=[2, 3, 5, 7], verbose=False)[0]
     detections = []
     for box in result.boxes:
+               label = result.names[int(box.cls.item())]
+        coords = box.xyxy[0].tolist()
         detections.append({
-            "label": result.names[int(box.cls.item())],
+            "label": label,
             "confidence": round(float(box.conf.item()) * 100, 1),
-            "box": box.xyxy[0].tolist(),
+            "box": coords,
+            "colour": estimate_colour(image, coords) if label == "car" else None,
         })
-
+    
     return {
         "width": image.width,
         "height": image.height,
