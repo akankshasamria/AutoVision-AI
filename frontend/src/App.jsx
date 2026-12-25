@@ -70,22 +70,32 @@ function App() {
                 role="img"
                 aria-label="Vehicle detection"
               >
-                <image href={preview} width={result.width} height={result.height} />
+                <image
+                  href={preview}
+                  width={result.width}
+                  height={result.height}
+                />
                 {result.detections.map((d, i) => {
                   const [x1, y1, x2, y2] = d.box;
                   const fontSize = Math.max(18, result.width / 35);
                   return (
                     <g key={i}>
                       <rect
-                        x={x1} y={y1}
-                        width={x2 - x1} height={y2 - y1}
-                        fill="none" stroke="#5eead4"
+                        x={x1}
+                        y={y1}
+                        width={x2 - x1}
+                        height={y2 - y1}
+                        fill="none"
+                        stroke="#5eead4"
                         strokeWidth={Math.max(3, result.width / 250)}
                       />
                       <text
-                        x={x1 + 5} y={y1 + fontSize + 5}
-                        fontSize={fontSize} fill="#102a30"
-                        stroke="#5eead4" strokeWidth={fontSize / 3}
+                        x={x1 + 5}
+                        y={y1 + fontSize + 5}
+                        fontSize={fontSize}
+                        fill="#102a30"
+                        stroke="#5eead4"
+                        strokeWidth={fontSize / 3}
                         paintOrder="stroke"
                       >
                         {d.label} {d.confidence}%
@@ -105,6 +115,7 @@ function App() {
         )}
 
         {error && <p role="alert">{error}</p>}
+
         {result && (
           <div>
             <h2>Detection results</h2>
@@ -112,7 +123,10 @@ function App() {
               <p>No vehicles detected.</p>
             ) : (
               result.detections.map((d, i) => (
-                <p key={i}>{d.label} — {d.confidence}%</p>
+                <p key={i}>
+                  {d.label} — {d.confidence}%
+                  {d.colour && ` · Estimated colour: ${d.colour}`}
+                </p>
               ))
             )}
           </div>
