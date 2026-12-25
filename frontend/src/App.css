@@ -54,3 +54,11 @@ h1 {
   border-radius: 12px;
   object-fit: contain;
 }
+.detection-image {
+  display: block;
+  width: 100%;
+  max-width: 720px;
+  height: auto;
+  margin: 24px auto 0;
+  border-radius: 12px;
+}
