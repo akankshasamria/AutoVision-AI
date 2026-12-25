@@ -1,3 +1,4 @@
+from collections import Counter
 from io import BytesIO
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
@@ -5,29 +6,30 @@ from fastapi.middleware.cors import CORSMiddleware
 from PIL import Image, UnidentifiedImageError
 from ultralytics import YOLO
 
-from collections import Counter
-
 app = FastAPI(title="AutoVision AI")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ],
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
 model = YOLO("yolo11n.pt")
 
-@app.get("/")
-def home():
-    return {"message": "AutoVision AI backend is running"}
 
 def estimate_colour(image, box):
-    crop = image.crop(tuple(int(v) for v in box))
+    x1, y1, x2, y2 = (int(v) for v in box)
+    crop = image.crop((x1, y1, x2, y2))
+    if crop.width == 0 or crop.height == 0:
+        return "Unknown"
+
     crop.thumbnail((80, 80))
     pixels = crop.quantize(colors=8).convert("RGB")
     counts = Counter(pixels.getdata())
-
     if not counts:
         return "Unknown"
 
@@ -44,6 +46,12 @@ def estimate_colour(image, box):
         return "Green"
     return "Other"
 
+
+@app.get("/")
+def home():
+    return {"message": "AutoVision AI backend is running"}
+
+
 @app.post("/analyze")
 async def analyze(file: UploadFile = File(...)):
     data = await file.read(10 * 1024 * 1024 + 1)
@@ -55,18 +63,22 @@ async def analyze(file: UploadFile = File(...)):
     except (UnidentifiedImageError, OSError):
         raise HTTPException(400, "Please upload a valid image")
 
-    result = model.predict(image, classes=[2, 3, 5, 7], verbose=False)[0]
+    result = model.predict(
+        image, classes=[2, 3, 5, 7], verbose=False
+    )[0]
+
     detections = []
     for box in result.boxes:
-               label = result.names[int(box.cls.item())]
+        label = result.names[int(box.cls.item())]
         coords = box.xyxy[0].tolist()
         detections.append({
             "label": label,
             "confidence": round(float(box.conf.item()) * 100, 1),
             "box": coords,
-            "colour": estimate_colour(image, coords) if label == "car" else None,
+            "colour": estimate_colour(image, coords)
+            if label == "car" else None,
         })
-    
+
     return {
         "width": image.width,
         "height": image.height,
